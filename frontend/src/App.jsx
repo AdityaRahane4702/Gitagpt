@@ -28,11 +28,9 @@ function App() {
     const userMessage = { role: 'user', content: input };
     setMessages((prev) => [...prev, userMessage]);
 
-    // Cache input before clearing it visually
     const messageToSend = input;
     setInput('');
 
-    // Live API call to the RAG backend
     setIsLoading(true);
     try {
       const response = await fetch('http://localhost:5001/api/chat', {
@@ -42,6 +40,28 @@ function App() {
         signal: signal
       });
       const data = await response.json();
+
+      if (!response.ok) {
+        // Use the reply from server if available, otherwise use a fallback
+        const serverMsg = data?.reply;
+        if (response.status === 429) {
+          setMessages((prev) => [...prev, {
+            role: 'ai',
+            content: serverMsg || "I am receiving too many requests right now. Please wait a moment and try again. 🙏"
+          }]);
+        } else if (response.status === 503) {
+          setMessages((prev) => [...prev, {
+            role: 'ai',
+            content: serverMsg || "The wisdom service is temporarily unavailable. Please try again in a few seconds. 🙏"
+          }]);
+        } else {
+          setMessages((prev) => [...prev, {
+            role: 'ai',
+            content: serverMsg || "I am having trouble connecting to the Wisdom database. Please try again later."
+          }]);
+        }
+        return;
+      }
 
       setMessages((prev) => [...prev, {
         role: 'ai',
@@ -54,9 +74,10 @@ function App() {
           content: "Seeking wisdom has been stopped."
         }]);
       } else {
+        console.error("Frontend fetch error:", error);
         setMessages((prev) => [...prev, {
           role: 'ai',
-          content: "I am having trouble connecting to the Wisdom database right now. Please try again later."
+          content: "I am having trouble connecting to the Wisdom database right now. Please ensure the backend server is running and try again."
         }]);
       }
     } finally {
@@ -74,7 +95,6 @@ function App() {
   return (
     <div className="min-h-screen bg-[#faf9f6] flex flex-col items-center justify-center p-4 sm:p-8 font-sans text-slate-800">
 
-      {/* Header */}
       <div className="w-full max-w-3xl flex items-center justify-between mb-8">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-amber-500 rounded-full flex items-center justify-center text-white shadow-lg">
@@ -104,10 +124,8 @@ function App() {
         </div>
       </div>
 
-      {/* Main Chat Container */}
       <div className="w-full max-w-3xl flex-1 bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden flex flex-col h-[70vh] max-h-[800px]">
 
-        {/* Messages / History Area */}
         {showHistory ? (
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             <h2 className="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
@@ -135,13 +153,11 @@ function App() {
             {messages.map((msg, idx) => (
             <div key={idx} className={`flex gap-4 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
 
-              {/* Avatar */}
               <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${msg.role === 'user' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-600 border border-amber-100'
                 }`}>
                 {msg.role === 'user' ? <User size={16} /> : <Bot size={16} />}
               </div>
 
-              {/* Message Bubble */}
               <div className={`max-w-[80%] rounded-2xl px-5 py-4 ${msg.role === 'user'
                 ? 'bg-slate-800 text-white rounded-tr-none'
                 : 'bg-slate-50 text-slate-700 rounded-tl-none border border-slate-100'
@@ -156,7 +172,6 @@ function App() {
             </div>
           ))}
 
-          {/* Loading Indicator */}
           {isLoading && (
             <div className="flex gap-4">
               <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-amber-50 text-amber-600 border border-amber-100">
@@ -174,7 +189,6 @@ function App() {
         </div>
         )}
 
-        {/* Input Area */}
         <div className="p-4 bg-white border-t border-slate-50">
           <form onSubmit={handleSend} className="relative flex items-center">
             <input
